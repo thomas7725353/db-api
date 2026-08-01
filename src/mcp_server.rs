@@ -11,10 +11,10 @@ use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{
-        AnnotateAble, CallToolResult, GetPromptRequestParams, GetPromptResult, Implementation,
-        ListPromptsResult, ListResourcesResult, PaginatedRequestParams, Prompt, PromptMessage,
-        PromptMessageRole, RawResource, ReadResourceRequestParams, ReadResourceResult,
-        ResourceContents, ServerCapabilities, ServerInfo,
+        CallToolResult, GetPromptRequestParams, GetPromptResponse, GetPromptResult,
+        Implementation, ListPromptsResult, ListResourcesResult, PaginatedRequestParams, Prompt,
+        PromptMessage, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+        Resource, ResourceContents, Role, ServerCapabilities, ServerInfo,
     },
     service::RequestContext,
     tool, tool_handler, tool_router,
@@ -541,7 +541,7 @@ impl ServerHandler for DbapiMcpServer {
         &self,
         request: ReadResourceRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<ReadResourceResult, McpError> {
+    ) -> Result<ReadResourceResponse, McpError> {
         let content = match request.uri.as_str() {
             RESOURCE_QUICKSTART => {
                 ResourceContents::text(include_str!("../README.md"), RESOURCE_QUICKSTART)
@@ -578,7 +578,7 @@ impl ServerHandler for DbapiMcpServer {
                 ));
             }
         };
-        Ok(ReadResourceResult::new(vec![content]))
+        Ok(ReadResourceResult::new(vec![content]).into())
     }
 
     async fn list_prompts(
@@ -614,7 +614,7 @@ impl ServerHandler for DbapiMcpServer {
         &self,
         request: GetPromptRequestParams,
         _context: RequestContext<RoleServer>,
-    ) -> Result<GetPromptResult, McpError> {
+    ) -> Result<GetPromptResponse, McpError> {
         let text = match request.name.as_str() {
             "generate_table_api_bundle" => {
                 "Generate a DBAPI table API bundle. First read dbapi://docs/bundle-workflow, then use list_datasources, list_tables, inspect_table_schema, and draft_table_crud_bundle. Keep resourcePath explicit and do not apply the bundle without review."
@@ -636,9 +636,10 @@ impl ServerHandler for DbapiMcpServer {
             }
         };
         Ok(GetPromptResult::new(vec![PromptMessage::new_text(
-            PromptMessageRole::User,
+            Role::User,
             text,
-        )]))
+        )])
+        .into())
     }
 }
 
@@ -718,11 +719,10 @@ fn structured(value: impl Serialize) -> Result<CallToolResult, McpError> {
     Ok(CallToolResult::structured(value))
 }
 
-fn resource(uri: &str, name: &str, description: &str, mime_type: &str) -> rmcp::model::Resource {
-    RawResource::new(uri, name)
+fn resource(uri: &str, name: &str, description: &str, mime_type: &str) -> Resource {
+    Resource::new(uri, name)
         .with_description(description)
         .with_mime_type(mime_type)
-        .no_annotation()
 }
 
 fn mcp_internal(error: impl Display) -> McpError {
